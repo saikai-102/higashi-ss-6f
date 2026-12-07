@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>東SSビル6F 配置替え</title>
+<title>東SSビル6F オフィス</title>
 <style>
 /* VOICE: 静かな道具。部屋が主役で、操作は縁に控える
    IDEA: 建築模型を手元で動かす。床に落ちる日差しまで含めて
@@ -70,20 +70,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--in
   <button data-v="desk">デスク列へ</button>
   <button data-v="top">上から</button>
 </div>
-<aside class="side" id="side">
-  <h2>家具</h2><button id="toggle" aria-expanded="false">開く</button>
-  <div class="list" id="list"></div>
-  <div class="tools">
-    <div id="selname">家具をタップすると選べます</div>
-    <button id="rl" disabled aria-label="左に15度回す">⟲ 15°</button>
-    <button id="rr" disabled aria-label="右に15度回す">⟳ 15°</button>
-    <button id="r90" disabled>90°</button>
-    <button id="back" disabled>元の位置</button>
-    <button id="undo" class="wide" disabled>ひとつ戻す</button>
-    <button id="reset" class="wide">配置をリセット</button>
-  </div>
-</aside>
-<div id="hint">ドラッグで見回し・床をタップでそこへ歩く・家具はドラッグで移動</div>
+<div id="hint">ドラッグで見回し・床をタップでそこへ歩く</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module" src="app.js"></script>
 </body>
