@@ -86,9 +86,29 @@ function bakedMats(root, alb, key) {
   scene.add(root);
 }
 bakedMats(shellG.scene, albS, 'shell'); bakedMats(furnG.scene, albF, 'furn');
-const glassMat = new THREE.MeshBasicMaterial({ color: 0xe9eef0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide,
-  combine: THREE.AddOperation, reflectivity: 0.1, clippingPlanes: [clip] });
-glassG.scene.traverse((o) => { if (o.isMesh) { o.material = glassMat; o.renderOrder = 2; } });
+// ガラス: 主窓・扉は網入り（斜めの格子）、ベランダ扉は四角の網、ブースは少し曇ったガラス
+const glassMats = [];
+function glass(opacity, color, wire) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+    combine: THREE.AddOperation, reflectivity: 0.12, clippingPlanes: [clip] });
+  if (wire) m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vWp;\nvoid main() {').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vWp;
+float wires(vec2 p) { // 網の線（${wire === 'sq' ? '四角' : '斜め'}、約2cm間隔）
+  ${wire === 'sq' ? 'vec2 q = p / 0.0125;' : 'vec2 q = vec2(p.x + p.y, p.x - p.y) / 0.0177;'}
+  vec2 g = abs(fract(q) - 0.5) / fwidth(q); float l = min(g.x, g.y);
+  float fade = clamp(1.0 - length(fwidth(q)) * 1.2, 0.0, 1.0);
+  return (1.0 - clamp(l - 0.35, 0.0, 1.0)) * fade; }
+void main() {`).replace('#include <opaque_fragment>', `vec3 nn = abs(normalize(cross(dFdx(vWp), dFdy(vWp))));
+  vec2 pp = nn.x > nn.z ? vWp.zy : vWp.xy;
+  float w = wires(pp);
+  outgoingLight = mix(outgoingLight, vec3(0.42, 0.43, 0.44), w * 0.85); diffuseColor.a = max(diffuseColor.a, w * 0.6);
+#include <opaque_fragment>`);
+  };
+  glassMats.push(m); return m;
+}
+const GL = { wired_glass: glass(0.06, 0xeef2f4, 'diag'), wired_glass_sq: glass(0.08, 0xeef2f4, 'sq'), wired_glass_booth: glass(0.16, 0xf2f4f5, null) };
+glassG.scene.traverse((o) => { if (o.isMesh) { const n = (o.material.name || '').replace(/\.\d+$/, ''); o.material = GL[n] || GL.wired_glass; o.renderOrder = 2; } });
 scene.add(glassG.scene);
 // 床（光の画像と、写真から作ったカーペットの 1m 角タイルを掛け合わせる）
 const floorMat = new THREE.MeshBasicMaterial({ lightMapIntensity: 4 * Math.PI });
@@ -112,6 +132,17 @@ let plateMat;
   scene.add(new THREE.Mesh(g, plateMat));
 }
 
+// 窓2つの壁の外の景色（写真をそのまま）
+const u0Mats = [];
+for (const [k, q] of (cfg.u0plates || []).entries()) {
+  const g = new THREE.BufferGeometry(), v = q.map((p) => B(...p));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap((a) => [a.x, a.y, a.z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const m = new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide }); u0Mats.push(m);
+  loadTex(`u0win${k}.jpg`).then((t) => { m.map = t; m.needsUpdate = true; });
+  scene.add(new THREE.Mesh(g, m));
+}
+
 // ---- 時間帯
 const LM = {};
 const loadTod = (t) => LM[t] || (LM[t] = Promise.all([loadTex(`lm_shell_${t}.jpg`), loadTex(`lm_furn_${t}.jpg`), loadTex(`lmi_${t}.jpg`), loadEnv(t)]));
@@ -123,10 +154,13 @@ async function setTod(t) {
   if (!carpet) { carpet = await loadTex('carpet.jpg'); carpet.wrapS = carpet.wrapT = THREE.RepeatWrapping; carpet.channel = 1; floorMat.map = carpet; }
   if (tod !== t) return;
   for (const [k, L] of [['shell', ls], ['furn', lf]]) for (const m of mats[k]) { m.lightMap = L; if (m.userData.kind === 'B_gloss' || m.userData.kind === 'B_metal') m.envMap = env; m.needsUpdate = true; }
-  glassMat.envMap = env; glassMat.needsUpdate = true;
+  for (const m of glassMats) { m.envMap = env; m.needsUpdate = true; }
   floorMat.lightMap = li; floorMat.needsUpdate = true;
   scene.background = new THREE.Color().setRGB(...c.sky_color.map((v) => Math.min(1, v * c.sky * Math.pow(2, c.exposure))), THREE.LinearSRGBColorSpace);
-  plateMat.color.setRGB(...c.plate_tint.map((v) => v * c.plate_cam * Math.pow(2, c.exposure)), THREE.LinearSRGBColorSpace);
+  // 窓の外は写真の明るさのまま（昼は 1）。夕方・夜は色と明るさを落とす
+  const pk = Math.min(1, c.plate_cam * Math.pow(2, c.exposure) * 1.2);
+  plateMat.color.setRGB(...c.plate_tint.map((v) => v * pk), THREE.LinearSRGBColorSpace);
+  for (const m of u0Mats) m.color.copy(plateMat.color);
   try { localStorage.setItem('hss6f_tod', t); } catch (e) {}
 }
 for (const b of document.querySelectorAll('#tod button')) b.onclick = () => setTod(b.dataset.t);
