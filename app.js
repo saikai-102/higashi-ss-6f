@@ -64,28 +64,30 @@ const loadEnv = (t) => zipEntry(`env_${t}.hdr`).then((b) => {
   return pmrem.fromEquirectangular(tex).texture;
 });
 
-// ---- 形と色
+// ---- 家具の入れ替え案。A は現状（4つの時間帯）、ほかは昼だけ焼いたもの
+const PATS = {
+  A: { dir: '', tods: ['morning', 'noon', 'evening', 'night'], floor: 'carpet' },
+  B: { dir: 'p/B/', tods: ['noon'], floor: 'oak' },
+  C: { dir: 'p/C/', tods: ['noon'], floor: 'mortar' },
+  D: { dir: 'p/D/', tods: ['noon'], floor: 'carpet_grey' },
+};
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
-const [shellG, furnG, glassG, albS, albF, plateTex] = await Promise.all([
-  loadGLB('shell.glb'), loadGLB('furn.glb'), loadGLB('glass.glb'), loadTex('alb_shell.jpg'), loadTex('alb_furn.jpg'), loadTex('plate.jpg')]);
+const plateTex = await loadTex('plate.jpg');
 // 素材の種類: 艶なし・艶あり（映り込みを少し足す）・金属（映り込みを混ぜる）・メッシュ生地（半透明）
 const KIND = { B_matte: {}, B_gloss: { combine: THREE.AddOperation, reflectivity: 0.045 }, B_metal: { combine: THREE.MixOperation, reflectivity: 0.32 },
   B_net: { transparent: true, opacity: 0.72, depthWrite: false } };
-const mats = { shell: [], furn: [] };
-function bakedMats(root, alb, key) {
+function bakedMats(root, alb, key, out) {
   const cache = {};
   root.traverse((o) => {
     if (!o.isMesh) return;
     const nm = o.material.name in KIND ? o.material.name : 'B_matte';
     if (!cache[nm]) {
       cache[nm] = new THREE.MeshBasicMaterial({ map: alb, lightMapIntensity: 4 * Math.PI, side: key === 'furn' ? THREE.DoubleSide : THREE.FrontSide, clippingPlanes: [clip], ...KIND[nm] });
-      cache[nm].userData.kind = nm; mats[key].push(cache[nm]);
+      cache[nm].userData.kind = nm; out[key].push(cache[nm]);
     }
     o.material = cache[nm];
   });
-  scene.add(root);
 }
-bakedMats(shellG.scene, albS, 'shell'); bakedMats(furnG.scene, albF, 'furn');
 // ガラス: 主窓・扉は網入り（斜めの格子）、ベランダ扉は四角の網、ブースは少し曇ったガラス
 const glassMats = [];
 function glass(opacity, color, wire) {
@@ -108,10 +110,22 @@ void main() {`).replace('#include <opaque_fragment>', `vec3 nn = abs(normalize(c
   glassMats.push(m); return m;
 }
 const GL = { wired_glass: glass(0.06, 0xeef2f4, 'diag'), wired_glass_sq: glass(0.08, 0xeef2f4, 'sq'), wired_glass_booth: glass(0.16, 0xf2f4f5, null) };
-glassG.scene.traverse((o) => { if (o.isMesh) { const n = (o.material.name || '').replace(/\.\d+$/, ''); o.material = GL[n] || GL.wired_glass; o.renderOrder = 2; } });
-scene.add(glassG.scene);
-// 床（光の画像と、写真から作ったカーペットの 1m 角タイルを掛け合わせる）
-const floorMat = new THREE.MeshBasicMaterial({ lightMapIntensity: 4 * Math.PI });
+const PL = {};
+const loadPat = (p) => PL[p] || (PL[p] = (async () => {
+  const d = PATS[p].dir;
+  const [shellG, furnG, glassG, albS, albF] = await Promise.all([
+    loadGLB(d + 'shell.glb'), loadGLB(d + 'furn.glb'), loadGLB(d + 'glass.glb'), loadTex(d + 'alb_shell.jpg'), loadTex(d + 'alb_furn.jpg')]);
+  const ms = { shell: [], furn: [] }, g = new THREE.Group();
+  bakedMats(shellG.scene, albS, 'shell', ms); bakedMats(furnG.scene, albF, 'furn', ms);
+  glassG.scene.traverse((o) => { if (o.isMesh) { const n = (o.material.name || '').replace(/\.\d+$/, ''); o.material = GL[n] || GL.wired_glass; o.renderOrder = 2; } });
+  g.add(shellG.scene, furnG.scene, glassG.scene); g.visible = false; scene.add(g);
+  return { g, ms, LM: {} };
+})());
+// 床（光の画像と、床材のタイル画像を掛け合わせる）。床材はどの案とも組み合わせられる
+// carpet: 写真から作った今のカーペット（1m 角）、ほかは作った素材（2m 角）
+const FLOORS = { carpet: { url: 'carpet.jpg', m: 1, refl: 0 }, carpet_grey: { url: 'floors/carpet_grey.jpg', m: 2, refl: 0 },
+  oak: { url: 'floors/oak.jpg', m: 2, refl: 0.07 }, mortar: { url: 'floors/mortar.jpg', m: 2, refl: 0.05 } };
+const floorMat = new THREE.MeshBasicMaterial({ lightMapIntensity: 4 * Math.PI, combine: THREE.AddOperation, reflectivity: 0 });
 {
   const F = cfg.fb, P = cfg.poly, g = new THREE.BufferGeometry(), v = P.map(([x, y]) => B(x, y, 0));
   g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap((a) => [a.x, a.y, a.z]), 3));
@@ -143,27 +157,47 @@ for (const [k, q] of (cfg.u0plates || []).entries()) {
   scene.add(new THREE.Mesh(g, m));
 }
 
-// ---- 時間帯
-const LM = {};
-const loadTod = (t) => LM[t] || (LM[t] = Promise.all([loadTex(`lm_shell_${t}.jpg`), loadTex(`lm_furn_${t}.jpg`), loadTex(`lmi_${t}.jpg`), loadEnv(t)]));
-let tod = 'noon', carpet = null;
-async function setTod(t) {
-  tod = t; for (const b of document.querySelectorAll('#tod button')) b.setAttribute('aria-pressed', b.dataset.t === t);
-  const c = cfg.tod[t];
-  const [ls, lf, li, env] = await loadTod(t);
-  if (!carpet) { carpet = await loadTex('carpet.jpg'); carpet.wrapS = carpet.wrapT = THREE.RepeatWrapping; carpet.channel = 1; floorMat.map = carpet; }
-  if (tod !== t) return;
-  for (const [k, L] of [['shell', ls], ['furn', lf]]) for (const m of mats[k]) { m.lightMap = L; if (m.userData.kind === 'B_gloss' || m.userData.kind === 'B_metal') m.envMap = env; m.needsUpdate = true; }
-  for (const m of glassMats) { m.envMap = env; m.needsUpdate = true; }
-  floorMat.lightMap = li; floorMat.needsUpdate = true;
+// ---- 案・時間帯・床材
+const FT = {};
+const loadFloor = (f) => FT[f] || (FT[f] = loadTex(FLOORS[f].url).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.channel = 1; t.repeat.set(1 / FLOORS[f].m, 1 / FLOORS[f].m); return t; }));
+const ENV = {}; const envOf = (t) => ENV[t] || (ENV[t] = loadEnv(t));
+async function loadTod(p, t) {
+  const P = await loadPat(p), d = PATS[p].dir;
+  return P.LM[t] || (P.LM[t] = Promise.all([loadTex(`${d}lm_shell_${t}.jpg`), loadTex(`${d}lm_furn_${t}.jpg`), loadTex(`${d}lmi_${t}.jpg`), envOf(t)]));
+}
+let pat = 'A', tod = 'noon', floor = 'carpet', cur = null, env = null;
+const busy = (on) => document.body.classList.toggle('busy', on);
+function press(sel, attr, v) { for (const b of document.querySelectorAll(sel)) b.setAttribute('aria-pressed', b.dataset[attr] === v); }
+async function show(p, t) {
+  if (!PATS[p].tods.includes(t)) t = 'noon';
+  pat = p; tod = t; press('#pats button', 'p', p); press('#tod button', 't', t);
+  for (const b of document.querySelectorAll('#tod button')) b.disabled = !PATS[p].tods.includes(b.dataset.t);
+  busy(true);
+  const P = await loadPat(p); const [ls, lf, li, e] = await loadTod(p, t);
+  if (pat !== p || tod !== t) return;
+  busy(false);
+  const c = cfg.tod[t]; env = e;
+  for (const [k, L] of [['shell', ls], ['furn', lf]]) for (const m of P.ms[k]) { m.lightMap = L; if (m.userData.kind === 'B_gloss' || m.userData.kind === 'B_metal') m.envMap = e; m.needsUpdate = true; }
+  for (const m of glassMats) { m.envMap = e; m.needsUpdate = true; }
+  if (cur && cur !== P) cur.g.visible = false; P.g.visible = true; cur = P;
+  floorMat.lightMap = li; floorMat.envMap = FLOORS[floor].refl ? e : null; floorMat.needsUpdate = true;
   scene.background = new THREE.Color().setRGB(...c.sky_color.map((v) => Math.min(1, v * c.sky * Math.pow(2, c.exposure))), THREE.LinearSRGBColorSpace);
   // 窓の外は写真の明るさのまま（昼は 1）。夕方・夜は色と明るさを落とす
   const pk = Math.min(1, c.plate_cam * Math.pow(2, c.exposure) * 1.2);
   plateMat.color.setRGB(...c.plate_tint.map((v) => v * pk), THREE.LinearSRGBColorSpace);
   for (const m of u0Mats) m.color.copy(plateMat.color);
-  try { localStorage.setItem('hss6f_tod', t); } catch (e) {}
+  save();
 }
-for (const b of document.querySelectorAll('#tod button')) b.onclick = () => setTod(b.dataset.t);
+async function setFloor(f) {
+  floor = f; press('#floor button', 'f', f);
+  const t = await loadFloor(f); if (floor !== f) return;
+  floorMat.map = t; floorMat.reflectivity = FLOORS[f].refl; floorMat.envMap = FLOORS[f].refl ? env : null;
+  floorMat.needsUpdate = true; save();
+}
+function save() { try { localStorage.setItem('hss6f', JSON.stringify({ pat, tod, floor })); } catch (e) {} }
+for (const b of document.querySelectorAll('#tod button')) b.onclick = () => show(pat, b.dataset.t);
+for (const b of document.querySelectorAll('#pats button')) b.onclick = () => { setFloor(PATS[b.dataset.p].floor); show(b.dataset.p, tod); };
+for (const b of document.querySelectorAll('#floor button')) b.onclick = () => setFloor(b.dataset.f);
 
 // ---- 視点: 室内を歩く（目の高さ 1.5m）。「上から」だけ模型のように回す
 const VIEWS = cfg.views, EYE = 1.5;
@@ -222,16 +256,19 @@ function step(f, r) {
 }
 
 // ---- 起動
-let t0 = 'noon'; try { t0 = localStorage.getItem('hss6f_tod') || 'noon'; } catch (e) {}
-if (!cfg.tod[t0]) t0 = 'noon';
-await setTod(t0);
+let st = {}; try { st = JSON.parse(localStorage.getItem('hss6f') || '{}'); } catch (e) {}
+const qs = new URLSearchParams(location.search);
+const p0 = PATS[qs.get('p')] ? qs.get('p') : (PATS[st.pat] ? st.pat : 'A');
+const f0 = FLOORS[qs.get('f')] ? qs.get('f') : (qs.get('p') ? PATS[p0].floor : (FLOORS[st.floor] ? st.floor : PATS[p0].floor));
+const t0 = cfg.tod[qs.get('t')] ? qs.get('t') : (cfg.tod[st.tod] ? st.tod : 'noon');
+await Promise.all([setFloor(f0), show(p0, t0)]);
 { const v0 = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'entry'; setView(v0);
   if (walk) { camera.position.copy(walk.p); yaw = walk.yaw; pitch = walk.pitch; walk = null; } else { setMode('orbit'); camera.position.copy(goal.p); controls.target.copy(goal.t); goal = null; } }
 $('load').remove();
-document.body.dataset.ready = '1';
+document.body.dataset.ready = '1'; window.__v = { renderer, scene, camera };
 setTimeout(() => { $('hint').style.opacity = 0; }, 6000);
 // 残りの時間帯は後ろで読む
-(async () => { for (const t of ['noon', 'evening', 'morning', 'night']) await loadTod(t); })();
+(async () => { for (const p of Object.keys(PATS)) for (const t of ['noon', 'evening', 'morning', 'night']) if (PATS[p].tods.includes(t)) await loadTod(p, t); })();
 const H = cfg.room[2];
 renderer.setAnimationLoop(() => {
   if (mode === 'orbit') {

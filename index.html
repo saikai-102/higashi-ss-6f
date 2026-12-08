@@ -17,6 +17,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--in
 .bar{position:fixed;display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #tod{top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
 #views{bottom:max(12px,env(safe-area-inset-bottom));left:12px}
+#pats{top:max(12px,env(safe-area-inset-top));left:12px;flex-direction:column;align-items:stretch;width:228px}
+#floor{bottom:max(12px,env(safe-area-inset-bottom));right:12px}
+.bar .lab{align-self:center;font-size:12px;opacity:.7;padding:0 8px 0 6px;white-space:nowrap}
+#pats .lab{padding:6px 10px 2px}
+#pats button{text-align:left;display:flex;gap:10px;align-items:center}
+#pats b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1px solid var(--line);font-size:12px;flex:none}
+#pats button[aria-pressed=true] b{border-color:#16181a}
+.bar button:disabled{opacity:.3;cursor:default}
+#busy{position:fixed;left:50%;top:max(68px,calc(env(safe-area-inset-top) + 64px));transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--panel);font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+body.busy #busy{opacity:1}
 .bar button{min-height:44px;min-width:56px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
 .bar button[aria-pressed=true]{background:var(--ink);color:#16181a;font-weight:600}
 .bar button:focus-visible,.side button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -48,8 +58,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--in
   .side{left:8px;right:8px;width:auto;top:auto;height:46vh;bottom:max(8px,env(safe-area-inset-bottom));transform:translateY(calc(100% - 52px));transition:transform .25s}
   .side.open{transform:none}
   #toggle{display:block;position:absolute;right:8px;top:4px;min-height:44px;border:0;background:transparent;color:var(--ink);font:inherit}
-  #views{bottom:auto;top:max(68px,calc(env(safe-area-inset-top) + 60px))}
-  #hint{bottom:calc(52px + 20px)}
+  #tod{left:8px;right:8px;transform:none;justify-content:center}
+  #pats{top:max(68px,calc(env(safe-area-inset-top) + 60px));left:8px;right:8px;width:auto;flex-direction:row;overflow-x:auto}
+  #pats .lab{display:none}
+  #pats button{flex:none}
+  #views{bottom:max(64px,calc(env(safe-area-inset-bottom) + 60px));left:8px;right:8px;overflow-x:auto}
+  #floor{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));overflow-x:auto}
+  #floor button,#views button{flex:none}
+  #busy{top:max(124px,calc(env(safe-area-inset-top) + 116px))}
+  #hint{bottom:calc(120px + 20px)}
   .bar button{min-width:48px;padding:0 10px}
 }
 @media(prefers-reduced-motion:reduce){.side{transition:none}#hint{transition:none}}
@@ -64,6 +81,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--in
   <button data-t="evening">夕方<small>15:40</small></button>
   <button data-t="night">夜<small>照明のみ</small></button>
 </div>
+<div class="bar" id="pats" role="group" aria-label="レイアウト案">
+  <span class="lab">レイアウト案</span>
+  <button data-p="A"><b>A</b>現状</button>
+  <button data-p="B"><b>B</b>円卓＋窓ぎわの棚</button>
+  <button data-p="C"><b>C</b>会議テーブル＋小上がり</button>
+  <button data-p="D"><b>D</b>円卓＋小上がり＋壁の棚</button>
+</div>
+<div class="bar" id="floor" role="group" aria-label="床材">
+  <span class="lab">床</span>
+  <button data-f="carpet">今のカーペット</button>
+  <button data-f="carpet_grey">グレーのタイル</button>
+  <button data-f="oak">オーク</button>
+  <button data-f="mortar">モルタル</button>
+</div>
+<div id="busy">読み込み中…</div>
 <div class="bar" id="views" role="group" aria-label="視点">
   <button data-v="entry">入口から</button>
   <button data-v="window">奥の角から</button>
