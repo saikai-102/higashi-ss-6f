@@ -17,7 +17,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--in
 .bar{position:fixed;display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #tod{top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
 #views{bottom:max(12px,env(safe-area-inset-bottom));left:12px}
-#pats{top:max(12px,env(safe-area-inset-top));left:12px;flex-direction:column;align-items:stretch;width:228px}
+#pats{top:max(12px,env(safe-area-inset-top));left:12px;flex-direction:column;align-items:stretch;width:auto}
+#pats button{white-space:nowrap}
 #floor{bottom:max(12px,env(safe-area-inset-bottom));right:12px}
 .bar .lab{align-self:center;font-size:12px;opacity:.7;padding:0 8px 0 6px;white-space:nowrap}
 #pats .lab{padding:6px 10px 2px}
@@ -104,6 +105,6 @@ body.busy #busy{opacity:1}
 </div>
 <div id="hint">ドラッグで見回し・床をタップでそこへ歩く</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script type="module" src="app.js?v=20261208"></script>
+<script type="module" src="app.js?v=20261208b"></script>
 </body>
 </html>
