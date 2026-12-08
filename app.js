@@ -70,7 +70,7 @@ const PATS = {
   B: { dir: 'p/B/', tods: ['noon'], floor: 'oak' },
   C: { dir: 'p/C/', tods: ['noon'], floor: 'mortar' },
   D: { dir: 'p/D/', tods: ['noon'], floor: 'carpet_grey' },
-  E: { dir: 'p/E/', tods: ['noon'], floor: 'lino_green' },
+  E: { dir: 'p/E/', tods: ['noon'], floor: 'carpet' },
   F: { dir: 'p/F/', tods: ['noon'], floor: 'oak_herringbone' },
 };
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
