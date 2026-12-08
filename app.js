@@ -70,6 +70,8 @@ const PATS = {
   B: { dir: 'p/B/', tods: ['noon'], floor: 'oak' },
   C: { dir: 'p/C/', tods: ['noon'], floor: 'mortar' },
   D: { dir: 'p/D/', tods: ['noon'], floor: 'carpet_grey' },
+  E: { dir: 'p/E/', tods: ['noon'], floor: 'lino_green' },
+  F: { dir: 'p/F/', tods: ['noon'], floor: 'oak_herringbone' },
 };
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
 const plateTex = await loadTex('plate.jpg');
@@ -125,7 +127,8 @@ const loadPat = (p) => PL[p] || (PL[p] = (async () => {
 // carpet: 写真から作った今のカーペット（1m 角）、ほかは作った素材（2m 角）
 const FLOORS = { carpet: { url: 'carpet.jpg', m: 1, refl: 0 }, carpet_grey: { url: 'floors/carpet_grey.jpg', m: 2, refl: 0 },
   oak: { url: 'floors/oak.jpg', m: 2, refl: 0.07 }, mortar: { url: 'floors/mortar.jpg', m: 2, refl: 0.05 },
-  lino_white: { url: 'floors/lino_white.jpg', m: 2, refl: 0.08 } };
+  lino_white: { url: 'floors/lino_white.jpg', m: 2, refl: 0.08 }, lino_green: { url: 'floors/lino_green.jpg', m: 2, refl: 0.05 },
+  lino_terracotta: { url: 'floors/lino_terracotta.jpg', m: 2, refl: 0.05 }, oak_herringbone: { url: 'floors/oak_herringbone.jpg', m: 2, refl: 0.07 } };
 const floorMat = new THREE.MeshBasicMaterial({ lightMapIntensity: 4 * Math.PI, combine: THREE.AddOperation, reflectivity: 0 });
 {
   const F = cfg.fb, P = cfg.poly, g = new THREE.BufferGeometry(), v = P.map(([x, y]) => B(x, y, 0));
