@@ -2,49 +2,28 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>東SSビル 6F ｜ 家具の比較</title>
+<title>東SSビル 6F｜家具と購入先</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css?v=shop1">
 <script>
-const legacy = new URLSearchParams(location.search);
-if (['p','f','t'].some(key => legacy.has(key)) || /^#(entry|desk|window|top)$/.test(location.hash)) location.replace('walk.html' + location.search + location.hash);
+if (['p','t','f'].some(key=>new URLSearchParams(location.search).has(key)) || /^#(entry|window|desk|top)$/.test(location.hash)) location.replace('walk.html'+location.search+location.hash);
 </script>
-<link rel="stylesheet" href="studio.css?v=kana1">
 <body>
-<header><strong>東SSビル <span>6F</span></strong><nav><button id="tour">360°で見る</button><a href="walk.html?p=E">3Dで歩く ↗</a></nav></header>
+<header><strong>東SSビル 6F</strong><nav><button id="tour">360°で見る</button><a href="walk.html?p=E">3Dで歩く ↗</a></nav></header>
 <main>
-  <section aria-label="室内イメージ">
-    <div id="stage">
-      <img id="main" alt="会議スペースの全景" src="views/studio-kana.webp" fetchpriority="high">
-      <img id="left" hidden alt="比較するテーブル">
-      <div id="labels" hidden><span></span><span></span></div>
-      <div id="divider" hidden></div>
-      <input hidden id="slider" type="range" min="0" max="100" value="50" aria-label="左右の比較位置">
-      <a id="expand" href="views/studio-oak.webp" target="_blank" rel="noopener" aria-label="選択中の画像を原寸で開く">⤢</a>
-    </div>
-    <div id="angles" role="group" aria-label="視点を選択">
-      <button data-view="studio" aria-pressed="true">全景</button><button data-view="meeting">会議席</button><button data-view="detail">天板の質感</button><button data-view="west">畳と窓辺</button>
-    </div>
+  <section>
+    <a id="expand" href="views/shop-studio.webp" target="_blank" rel="noopener" aria-label="画像を原寸で開く"><img id="main" src="views/shop-studio.webp" alt="市販品を置いたオフィスの全景"></a>
+    <nav id="angles" aria-label="視点"><button data-view="studio">全景</button><button data-view="meeting">会議席</button><button data-view="storage">東側収納</button><button data-view="west">畳と窓辺</button></nav>
+    <p>既存の蛍光灯・床・黒い椅子5脚はそのまま。建物の設備、ブース、家電、時計、上着など、現状再現の物は購入対象外です。</p>
+    <details><summary>購入前に確認すること</summary>
+    <p>メーカー寸法に基づいた独自CGです。色・細部・配置は概算です。机と椅子の動線、搬入経路、収納の転倒防止、画面の壁下地と取付可否、業務利用の条件を確認してください。</p>
+    <p>鍵付き収納は共用で、個人用5扉ではありません。棚は約33cm角のため、PCを開いたまま収められるかは機種ごとに要確認です。窓際の座面はクッション込み約50cmです。</p></details>
   </section>
-  <aside>
-    <small>PLAN E　/　家具検討用 CG</small>
-    <h1>THE TABLE</h1>
-    <p id="dimensions">幅 200 × 奥行 120 × 高さ 約71 cm</p>
-    <div id="choices" role="group" aria-label="テーブルの候補">
-      <button data-finish="kana" aria-pressed="true"><i></i>KANADEMONO 長方形</button>
-      <button data-finish="oak"><i></i>卵型・オーク</button>
-      <button data-finish="smoke"><i></i>卵型・ダーク</button>
-      <button data-finish="stone"><i></i>卵型・石目</button>
-    </div>
-    <p id="note" aria-live="polite"></p>
-    <div id="comparison">
-      <label><input type="checkbox" id="compare"> 2つのテーブルを左右で比較</label>
-      <label hidden id="other">左側<select aria-label="左に表示するテーブル"></select></label>
-    </div>
-    <div id="product" class="fine"><a href="https://kanademono.design/products/dsk-k04bt-bk" target="_blank" rel="noopener noreferrer">KANADEMONO 公式商品ページ ↗</a><br>DSK-K04BT-BK ／ 配線トレー付き。幅200 × 奥行120cmの指定例です。公式寸法を基にした独自CGで、木目・色・細部は概算です。<p>図の位置では椅子5脚とテーブルは重なりません。着席時の膝と中央脚の間隔、椅子を引いたときの通路は要確認です。</p></div>
-    <p class="fine">既存の蛍光灯・黒い椅子5脚・カーペットは共通です。家具は検討中で、卵型はオリジナル案です。</p>
-    <p class="fine">360°は長方形または卵型オークの固定視点。歩行版は現状と卵型の基本配置のみで、植栽や格子は含みません。</p>
+  <aside><small>既製品プラン　／　2026.12.13</small><h1>家具と購入先</h1>
+    <div id="total"></div><p>表示単価 × 必要数の目安。送料・組立・配線・固定工事は別途。価格、在庫、配送可否は各販売先でご確認ください。</p>
+    <div id="list"></div>
   </aside>
 </main>
 <dialog aria-label="360度で見回す"><canvas tabindex="0" aria-label="矢印キーまたはドラッグで見回す"></canvas><button id="close">閉じる　×</button><p id="status">360°画像を読み込んでいます…</p></dialog>
-<script type="module" src="studio.js?v=kana1"></script>
+<script type="module" src="studio.js?v=shop1"></script>
 </body></html>

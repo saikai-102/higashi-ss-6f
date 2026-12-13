@@ -1,3 +1,4 @@
+import {zones,products,productRow} from './catalog.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -69,7 +70,7 @@ const loadEnv = (t) => zipEntry(`env_${t}.hdr`).then((b) => {
 // ---- 家具の入れ替え案。A は現状（4つの時間帯）、ほかは昼だけ焼いたもの
 const PATS = {
   A: { dir: '', tods: ['morning', 'noon', 'evening', 'night'], floor: 'carpet' },
-  E: { dir: 'p/E/', tods: ['noon'], floor: 'carpet' },
+  E: { dir: 'p/Shop/', tods: ['noon'], floor: 'carpet' },
 };
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
 const plateTex = await loadTex('plate.jpg');
@@ -111,57 +112,17 @@ void main() {`).replace('#include <opaque_fragment>', `vec3 nn = abs(normalize(c
 }
 const GL = { wired_glass: glass(0.06, 0xeef2f4, 'diag'), wired_glass_sq: glass(0.08, 0xeef2f4, 'sq'), wired_glass_booth: glass(0.16, 0xf2f4f5, null) };
 const PL = {};
-const surface = $('surface');
-const tableFinish = { value: 0 };
-function setFinish() {
-  tableFinish.value = surface.selectedIndex;
-  $('back').href = `./?finish=${surface.value}`;
-}
-surface.onchange = setFinish;
-function prepareTable(root) {
-  root.updateMatrixWorld(true);
-  root.traverse(mesh => {
-    if (mesh.material?.userData.kind !== 'B_gloss') return;
-    const positions = mesh.geometry.attributes.position;
-    const mask = new Float32Array(positions.count);
-    const point = new THREE.Vector3();
-    for (let index = 0; index < positions.count; index++) {
-      point.fromBufferAttribute(positions, index).applyMatrix4(mesh.matrixWorld);
-      if (point.x < 1.219 || point.x > 3.621 || Math.abs(point.z + 2.675) > 0.651) continue;
-      if (point.y < 0.689 || point.y > 0.7252) continue;
-      if (Math.abs(point.x - 2.47) < 0.18 && Math.abs(point.z + 2.675) < 0.08) continue;
-      mask[index] = 1;
-    }
-    mesh.geometry.setAttribute('tableMask', new THREE.BufferAttribute(mask, 1));
-    mesh.material.onBeforeCompile = shader => {
-      shader.uniforms.tableFinish = tableFinish;
-      shader.vertexShader = 'attribute float tableMask; varying float onTable;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nonTable = tableMask;');
-      shader.fragmentShader = 'uniform float tableFinish; varying float onTable;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        if (onTable > 0.5) {
-          if (tableFinish > 1.5) diffuseColor.rgb = vec3(0.65, 0.61, 0.56) + 0.065 * (diffuseColor.rgb - 0.5);
-          else if (tableFinish > 0.5) diffuseColor.rgb *= vec3(0.23, 0.16, 0.125);
-          else diffuseColor.rgb *= vec3(0.8, 0.76, 0.7);
-        }`);
-    };
-  });
-}
 const loadPat = (p) => PL[p] || (PL[p] = (async () => {
   const d = PATS[p].dir;
   const [shellG, furnG, glassG, albS, albF] = await Promise.all([
     loadGLB(d + 'shell.glb'), loadGLB(d + 'furn.glb'), loadGLB(d + 'glass.glb'), loadTex(d + 'alb_shell.jpg'), loadTex(d + 'alb_furn.jpg')]);
   const ms = { shell: [], furn: [] }, g = new THREE.Group();
   bakedMats(shellG.scene, albS, 'shell', ms); bakedMats(furnG.scene, albF, 'furn', ms);
-  if (p === 'E') prepareTable(furnG.scene);
   glassG.scene.traverse((o) => { if (o.isMesh) { const n = (o.material.name || '').replace(/\.\d+$/, ''); o.material = GL[n] || GL.wired_glass; o.renderOrder = 2; } });
   g.add(shellG.scene, furnG.scene, glassG.scene); g.visible = false; scene.add(g);
   return { g, ms, LM: {} };
 })());
-// 床（光の画像と、床材のタイル画像を掛け合わせる）。床材はどの案とも組み合わせられる
-// carpet: 写真から作った今のカーペット（1m 角）、ほかは作った素材（2m 角）
-const FLOORS = { carpet: { url: 'carpet.jpg', m: 1, refl: 0 }, carpet_grey: { url: 'floors/carpet_grey.jpg', m: 2, refl: 0 },
-  oak: { url: 'floors/oak.jpg', m: 2, refl: 0.07 }, mortar: { url: 'floors/mortar.jpg', m: 2, refl: 0.05 },
-  lino_white: { url: 'floors/lino_white.jpg', m: 2, refl: 0.08 },
-  oak_herringbone: { url: 'floors/oak_herringbone.jpg', m: 2, refl: 0.07 } };
+const FLOORS = { carpet: { url: 'carpet.jpg', m: 1, refl: 0 } };
 const floorMat = new THREE.MeshBasicMaterial({ lightMapIntensity: 4 * Math.PI, combine: THREE.AddOperation, reflectivity: 0 });
 {
   const F = cfg.fb, P = cfg.poly, g = new THREE.BufferGeometry(), v = P.map(([x, y]) => B(x, y, 0));
@@ -206,7 +167,9 @@ let pat = 'A', tod = 'noon', floor = 'carpet', cur = null, env = null;
 const busy = (on) => document.body.classList.toggle('busy', on);
 function press(sel, attr, v) { for (const b of document.querySelectorAll(sel)) b.setAttribute('aria-pressed', b.dataset[attr] === v); }
 async function show(p, t) {
-  surface.hidden = p !== 'E';
+  $('pins').style.display = p === 'E' ? '' : 'none';
+  $('tools').style.display = p === 'E' ? '' : 'none';
+  document.querySelector('[data-v=west]').hidden = p !== 'E';
   document.querySelector('[data-v="desk"]').textContent = p === 'E' ? '会議席' : 'デスク列へ';
   if (!PATS[p].tods.includes(t)) t = 'noon';
   pat = p; tod = t; press('#pats button', 'p', p); press('#tod button', 't', t);
@@ -228,7 +191,7 @@ async function show(p, t) {
   save();
 }
 async function setFloor(f) {
-  floor = f; press('#floor button', 'f', f);
+  floor = f;
   const t = await loadFloor(f); if (floor !== f) return;
   floorMat.map = t; floorMat.reflectivity = FLOORS[f].refl; floorMat.envMap = FLOORS[f].refl ? env : null;
   floorMat.needsUpdate = true; save();
@@ -236,10 +199,43 @@ async function setFloor(f) {
 function save() { try { localStorage.setItem('hss6f', JSON.stringify({ pat, tod, floor })); } catch (e) {} }
 for (const b of document.querySelectorAll('#tod button')) b.onclick = () => show(pat, b.dataset.t);
 for (const b of document.querySelectorAll('#pats button')) b.onclick = () => { setFloor(PATS[b.dataset.p].floor); show(b.dataset.p, tod); };
-for (const b of document.querySelectorAll('#floor button')) b.onclick = () => setFloor(b.dataset.f);
+const pins = Object.entries(zones).map(([id,zone]) => {
+  const button = document.createElement('button');
+  button.hidden = true;
+  button.textContent = zone.name;
+  button.onclick = () => {
+    $('category').value = id;
+    $('category').onchange();
+    $('shop').showModal();
+  };
+  $('category').add(new Option(zone.name,id));
+  $('pins').append(button);
+  return {button,position:B(...zone.point)};
+});
+$('category').onchange = () => $('items').replaceChildren(...products.filter(item=>item.zone===$('category').value).map(productRow));
+$('dismiss').onclick = () => $('shop').close();
+$('togglePins').onclick = () => {
+  $('pins').hidden = !$('pins').hidden;
+  $('togglePins').textContent = $('pins').hidden ? '商品ピンを表示' : '商品ピンを隠す';
+};
+function projectPins() {
+  if ($('pins').hidden || pat !== 'E') return;
+  camera.updateMatrixWorld();
+  const placed = [];
+  for (const {button,position} of pins) {
+    const point = position.clone().project(camera);
+    const left = (point.x+1)*innerWidth/2;
+    const top = (1-point.y)*innerHeight/2;
+    button.hidden = Math.abs(point.z)>1 || left<54 || left>innerWidth-54 || top<130 || top>innerHeight-120 || placed.some(last=>Math.abs(left-last.left)<108 && Math.abs(top-last.top)<40);
+    if (button.hidden) continue;
+    button.style.left = `${left}px`;
+    button.style.top = `${top}px`;
+    placed.push({left,top});
+  }
+}
 
 // ---- 視点: 室内を歩く（目の高さ 1.5m）。「上から」だけ模型のように回す
-const VIEWS = cfg.views, EYE = 1.5;
+const VIEWS = {...cfg.views, west:[2.48,5.16,1.5,5.8,5.06,0.97],entry:[4.86,6.7,1.5,1.82,2.48,1.1]}, EYE = 1.5;
 let mode = 'walk', yaw = 0, pitch = 0, look = null, walk = null, goal = null;
 camera.rotation.order = 'YXZ';
 const aim = (p, t) => { const d = t.clone().sub(p); return [Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
@@ -286,7 +282,7 @@ const end = (e) => {
 };
 canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 const keys = new Set();
-addEventListener('keydown', (e) => { if (/^(Arrow|Key[WASDQE])/.test(e.code)) { keys.add(e.code); if (mode === 'walk') e.preventDefault(); } });
+addEventListener('keydown', (e) => { if ($('shop').open) return; if (/^(Arrow|Key[WASDQE])/.test(e.code)) { keys.add(e.code); if (mode === 'walk') e.preventDefault(); } });
 addEventListener('keyup', (e) => keys.delete(e.code));
 canvas.addEventListener('wheel', (e) => { if (mode !== 'walk') return; e.preventDefault(); step(-Math.sign(e.deltaY) * 0.25, 0); }, { passive: false });
 function step(f, r) {
@@ -297,8 +293,6 @@ function step(f, r) {
 // ---- 起動
 let st = {}; try { st = JSON.parse(localStorage.getItem('hss6f') || '{}'); } catch (e) {}
 const qs = new URLSearchParams(location.search);
-if ([...surface.options].some(option => option.value === qs.get('finish'))) surface.value = qs.get('finish');
-setFinish();
 const p0 = [qs.get('p'), st.pat].find(key => Object.hasOwn(PATS, key)) || 'E';
 const f0 = [qs.get('f'), !qs.has('p') && st.floor].find(key => Object.hasOwn(FLOORS, key)) || PATS[p0].floor;
 const t0 = [qs.get('t'), st.tod].find(key => Object.hasOwn(cfg.tod, key)) || 'noon';
@@ -328,6 +322,7 @@ renderer.setAnimationLoop(() => {
     camera.rotation.set(pitch, yaw, 0);
   }
   clip.constant = camera.position.y > H - 0.02 ? H - 0.12 : 99;  // 上から見るときは天井を外す
+  projectPins();
   renderer.render(scene, camera);
 });
 }

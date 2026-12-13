@@ -20,7 +20,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--in
 #views{bottom:max(12px,env(safe-area-inset-bottom));left:12px}
 #pats{top:max(12px,env(safe-area-inset-top));left:12px;flex-direction:column;align-items:stretch;width:auto}
 #pats button{white-space:nowrap}
-#floor{bottom:max(12px,env(safe-area-inset-bottom));right:12px}
 .bar .lab{align-self:center;font-size:12px;opacity:.7;padding:0 8px 0 6px;white-space:nowrap}
 #pats .lab{padding:6px 10px 2px}
 #pats button{text-align:left;display:flex;gap:10px;align-items:center}
@@ -65,8 +64,7 @@ body.busy #busy{opacity:1}
   #pats .lab{display:none}
   #pats button{flex:none}
   #views{bottom:max(64px,calc(env(safe-area-inset-bottom) + 60px));left:8px;right:8px;overflow-x:auto}
-  #floor{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));overflow-x:auto}
-  #floor button,#views button{flex:none}
+  #views button{flex:none}
   #busy{top:max(124px,calc(env(safe-area-inset-top) + 116px))}
   #hint{bottom:calc(120px + 20px)}
   .bar button{min-width:48px;padding:0 10px}
@@ -74,20 +72,20 @@ body.busy #busy{opacity:1}
 @media(prefers-reduced-motion:reduce){.side{transition:none}#hint{transition:none}}
 </style>
 <style>
-#back,#surface{position:fixed;right:12px;top:12px;z-index:6;color:var(--ink);background:var(--panel);padding:12px 16px;text-decoration:none;border-radius:12px;font-size:13px}
-#surface{top:68px;z-index:2;border:1px solid var(--line);cursor:pointer}
-@media(max-width:870px){#surface{top:130px;right:8px}#pats button{font-size:13px}}
-@media(max-width:1050px){#views{bottom:68px}#floor{left:8px;right:8px;overflow:auto}#floor button{flex:none}#hint{bottom:130px}}
-@media(max-width:870px){#back{top:auto;bottom:128px;right:8px}#hint{display:none}#pats{top:70px;flex-direction:row;left:8px;right:8px;overflow:auto}#pats .lab{display:none}#pats button{flex:none}}
+#back{position:fixed;right:12px;top:12px;z-index:6;color:var(--ink);background:var(--panel);padding:12px 16px;text-decoration:none;border-radius:12px;font-size:13px}
+#tools{right:12px;bottom:max(12px,env(safe-area-inset-bottom))}
+#pins button{position:fixed;transform:translate(-50%,-50%);background:#fffdf5;color:#202522;border:0;border-radius:20px;padding:9px 12px;box-shadow:0 2px 14px #0004;cursor:pointer;font-size:12px;white-space:nowrap}
+#shop{border:none;border-radius:16px;background:#fffdf8;color:#242821;padding:20px;width:min(420px,94vw);max-height:80vh}
+#shop::backdrop{background:#15191570}
+#shop button,#category{padding:10px;border:none;border-radius:8px;font:inherit;cursor:pointer;color:white;background:#273b34}
+#dismiss{float:right}
+.product{display:grid;gap:8px;padding:18px 0;border-bottom:1px solid #ddd;text-decoration:none;color:inherit}
+.product small{line-height:1.7}.product b{float:right}
+@media(max-width:870px){#back{top:auto;bottom:68px;right:8px}#hint{display:none}#pats{top:70px;flex-direction:row;left:8px;right:8px;overflow:auto}#pats .lab{display:none}#pats button{flex:none}#views{bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;overflow:auto}#tools{left:8px;right:auto;bottom:64px}}
 </style>
 </head>
 <body>
-<a id="back" href="./">← 家具の比較</a>
-<select id="surface" aria-label="天板の簡易色" hidden>
-  <option value="oak">天板：ナチュラルオーク</option>
-  <option value="smoke">天板：ダークオーク</option>
-  <option value="stone">天板：淡いグレーの石目</option>
-</select>
+<a id="back" href="./">← 購入一覧</a>
 <div id="load"><div>部屋を読み込んでいます<div class="b"><i id="lp"></i></div><div id="lt" style="font-size:13px;opacity:.6;margin-top:6px"></div></div></div>
 <canvas id="c"></canvas>
 <div class="bar" id="tod" role="group" aria-label="時間帯">
@@ -99,29 +97,24 @@ body.busy #busy{opacity:1}
 <div class="bar" id="pats" role="group" aria-label="レイアウト案">
   <span class="lab">レイアウト案</span>
   <button data-p="A"><b>A</b>現状</button>
-  <button data-p="E"><b>E</b>卵型テーブル＋畳カウンター</button>
+  <button data-p="E"><b>E</b>市販品プラン</button>
 </div>
-<div class="bar" id="floor" role="group" aria-label="床材">
-  <span class="lab">床</span>
-  <button data-f="carpet">今のカーペット</button>
-  <button data-f="carpet_grey">グレーのタイル</button>
-  <button data-f="oak">オーク</button>
-  <button data-f="mortar">モルタル</button>
-  <button data-f="lino_white">白いリノリウム</button>
-  <button data-f="oak_herringbone">オークのヘリンボーン</button>
-</div>
+<div class="bar" id="tools"><button id="togglePins">商品ピンを隠す</button></div>
+<div id="pins"></div>
+<dialog id="shop" aria-label="商品の購入先"><button id="dismiss">閉じる ×</button><select id="category" aria-label="場所"></select><div id="items"></div><small>送料・施工費別。価格・在庫は販売先でご確認ください。</small></dialog>
 <div id="busy">読み込み中…</div>
 <div class="bar" id="views" role="group" aria-label="視点">
   <button data-v="entry">入口から</button>
   <button data-v="window">奥の角から</button>
   <button data-v="desk">会議席</button>
+  <button data-v="west">窓際</button>
   <button data-v="top">上から</button>
 </div>
 <div id="hint">ドラッグで見回し・床をタップでそこへ歩く</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module">
-import('./app.js?v=20261213').catch(() => {
-  document.getElementById('load').textContent = '3Dを読み込めませんでした。再読み込みするか、家具の比較に戻ってください。';
+import('./app.js?v=shop1').catch(() => {
+  document.getElementById('load').textContent = '3Dを読み込めませんでした。再読み込みするか、購入一覧に戻ってください。';
 });
 </script>
 </body>
