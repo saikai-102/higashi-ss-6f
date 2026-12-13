@@ -1,116 +1,48 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>東SSビル6F オフィス</title>
-<style>
-/* VOICE: 静かな道具。部屋が主役で、操作は縁に控える
-   IDEA: 建築模型を手元で動かす。床に落ちる日差しまで含めて
-   PICTURE: 画面いっぱいの3Dの部屋（Cyclesで焼いた光）
-   COLOUR/TYPE: 白い部屋の前に、墨色の半透明の板。アクセントは日差しの琥珀 #e7a43c。Noto Sans JP
-   LAYOUT: 上に時間帯、下に視点、右に家具の一覧。狭い画面では一覧を下から引き出す */
-:root{color-scheme:light dark;--ink:#f4f2ee;--panel:rgba(22,24,26,.78);--line:rgba(255,255,255,.14);--acc:#e7a43c;--warn:#ef5b4c}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#1b1c1e;color:var(--ink);font:15px/1.45 "Noto Sans JP",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-.bar{position:fixed;display:flex;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-#tod{top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%)}
-#views{bottom:max(12px,env(safe-area-inset-bottom));left:12px}
-#pats{top:max(12px,env(safe-area-inset-top));left:12px;flex-direction:column;align-items:stretch;width:auto}
-#pats button{white-space:nowrap}
-#floor{bottom:max(12px,env(safe-area-inset-bottom));right:12px}
-.bar .lab{align-self:center;font-size:12px;opacity:.7;padding:0 8px 0 6px;white-space:nowrap}
-#pats .lab{padding:6px 10px 2px}
-#pats button{text-align:left;display:flex;gap:10px;align-items:center}
-#pats b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1px solid var(--line);font-size:12px;flex:none}
-#pats button[aria-pressed=true] b{border-color:#16181a}
-.bar button:disabled{opacity:.3;cursor:default}
-#busy{position:fixed;left:50%;top:max(68px,calc(env(safe-area-inset-top) + 64px));transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--panel);font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
-body.busy #busy{opacity:1}
-.bar button{min-height:44px;min-width:56px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
-.bar button[aria-pressed=true]{background:var(--ink);color:#16181a;font-weight:600}
-.bar button:focus-visible,.side button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.bar small{display:block;font-size:12px;opacity:.7;line-height:1}
-#tod button[aria-pressed=true] small{opacity:.8}
-.side{position:fixed;right:12px;top:max(72px,calc(env(safe-area-inset-top) + 64px));bottom:max(12px,env(safe-area-inset-bottom));width:280px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden}
-.side h2{margin:0;padding:14px 16px 8px;font-size:15px;font-weight:600}
-.list{flex:1;overflow:auto;padding:0 8px 8px}
-.item{display:flex;align-items:center;gap:8px;padding:0 8px;min-height:44px;border-radius:10px;cursor:pointer}
-.item:hover{background:rgba(255,255,255,.06)}
-.item.sel{background:rgba(231,164,60,.22)}
-.item .nm{flex:1}
-.item .sz{font-size:13px;opacity:.65;white-space:nowrap;font-variant-numeric:tabular-nums}
-.item.hit .nm::after{content:" 重なり";color:var(--warn);font-size:13px}
-.eye{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;font-size:16px}
-.eye[aria-pressed=false]{opacity:.35}
-.tools{border-top:1px solid var(--line);padding:10px 12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.tools button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
-.tools button:disabled{opacity:.35;cursor:default}
-.tools .wide{grid-column:span 2}
-#selname{grid-column:1/-1;font-size:13px;opacity:.8;min-height:20px}
-#hint{position:fixed;left:50%;bottom:max(72px,calc(env(safe-area-inset-bottom) + 68px));transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:var(--panel);font-size:13px;pointer-events:none;transition:opacity .4s;white-space:nowrap}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:#1b1c1e;z-index:5;font-size:15px}
-#load .b{width:220px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;margin-top:10px;overflow:hidden}
-#load .b i{display:block;height:100%;width:0;background:var(--acc)}
-#toggle{position:absolute;right:8px;top:4px;min-height:44px;border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
-@media(min-width:761px){.side:not(.open){bottom:auto;width:180px}.side:not(.open) .list,.side:not(.open) .tools{display:none}}
-@media(max-width:760px){
-  .side{left:8px;right:8px;width:auto;top:auto;height:46vh;bottom:max(8px,env(safe-area-inset-bottom));transform:translateY(calc(100% - 52px));transition:transform .25s}
-  .side.open{transform:none}
-  #toggle{display:block;position:absolute;right:8px;top:4px;min-height:44px;border:0;background:transparent;color:var(--ink);font:inherit}
-  #tod{left:8px;right:8px;transform:none;justify-content:center}
-  #pats{top:max(68px,calc(env(safe-area-inset-top) + 60px));left:8px;right:8px;width:auto;flex-direction:row;overflow-x:auto}
-  #pats .lab{display:none}
-  #pats button{flex:none}
-  #views{bottom:max(64px,calc(env(safe-area-inset-bottom) + 60px));left:8px;right:8px;overflow-x:auto}
-  #floor{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));overflow-x:auto}
-  #floor button,#views button{flex:none}
-  #busy{top:max(124px,calc(env(safe-area-inset-top) + 116px))}
-  #hint{bottom:calc(120px + 20px)}
-  .bar button{min-width:48px;padding:0 10px}
-}
-@media(prefers-reduced-motion:reduce){.side{transition:none}#hint{transition:none}}
-</style>
-</head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>東SSビル 6F ｜ 家具の比較</title>
+<link rel="icon" href="data:,">
+<script>
+const legacy = new URLSearchParams(location.search);
+if (['p','f','t'].some(key => legacy.has(key)) || /^#(entry|desk|window|top)$/.test(location.hash)) location.replace('walk.html' + location.search + location.hash);
+</script>
+<link rel="stylesheet" href="studio.css">
 <body>
-<div id="load"><div>部屋を読み込んでいます<div class="b"><i id="lp"></i></div><div id="lt" style="font-size:13px;opacity:.6;margin-top:6px"></div></div></div>
-<canvas id="c"></canvas>
-<div class="bar" id="tod" role="group" aria-label="時間帯">
-  <button data-t="morning">朝<small>9:00</small></button>
-  <button data-t="noon">昼<small>12:00</small></button>
-  <button data-t="evening">夕方<small>15:40</small></button>
-  <button data-t="night">夜<small>照明のみ</small></button>
-</div>
-<div class="bar" id="pats" role="group" aria-label="レイアウト案">
-  <span class="lab">レイアウト案</span>
-  <button data-p="A"><b>A</b>現状</button>
-  <button data-p="B"><b>B</b>円卓＋窓ぎわの棚</button>
-  <button data-p="C"><b>C</b>会議テーブル＋小上がり</button>
-  <button data-p="D"><b>D</b>円卓＋小上がり＋壁の棚</button>
-  <button data-p="E"><b>E</b>卵型テーブル＋畳カウンター</button>
-  <button data-p="F"><b>F</b>大きな円卓＋畳カウンター</button>
-</div>
-<div class="bar" id="floor" role="group" aria-label="床材">
-  <span class="lab">床</span>
-  <button data-f="carpet">今のカーペット</button>
-  <button data-f="carpet_grey">グレーのタイル</button>
-  <button data-f="oak">オーク</button>
-  <button data-f="mortar">モルタル</button>
-  <button data-f="lino_white">白いリノリウム</button>
-  <button data-f="lino_green">グリーンのリノリウム</button>
-  <button data-f="lino_terracotta">テラコッタのリノリウム</button>
-  <button data-f="oak_herringbone">オークのヘリンボーン</button>
-</div>
-<div id="busy">読み込み中…</div>
-<div class="bar" id="views" role="group" aria-label="視点">
-  <button data-v="entry">入口から</button>
-  <button data-v="window">奥の角から</button>
-  <button data-v="desk">デスク列へ</button>
-  <button data-v="top">上から</button>
-</div>
-<div id="hint">ドラッグで見回し・床をタップでそこへ歩く</div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
-<script type="module" src="app.js?v=20261208g"></script>
-</body>
-</html>
+<header><strong>東SSビル <span>6F</span></strong><nav><button id="tour">360°で見る</button><a href="walk.html?p=E">3Dで歩く ↗</a></nav></header>
+<main>
+  <section aria-label="室内イメージ">
+    <div id="stage">
+      <img id="main" alt="会議スペースの全景" src="views/studio-oak.webp" fetchpriority="high">
+      <img id="left" hidden alt="比較する天板">
+      <div id="labels" hidden><span></span><span></span></div>
+      <div id="divider" hidden></div>
+      <input hidden id="slider" type="range" min="0" max="100" value="50" aria-label="左右の比較位置">
+      <a id="expand" href="views/studio-oak.webp" target="_blank" rel="noopener" aria-label="選択中の画像を原寸で開く">⤢</a>
+    </div>
+    <div id="angles" role="group" aria-label="視点を選択">
+      <button data-view="studio" aria-pressed="true">全景</button><button data-view="meeting">会議席</button><button data-view="detail">天板の質感</button><button data-view="west">畳と窓辺</button>
+    </div>
+  </section>
+  <aside>
+    <small>PLAN E　/　家具検討用 CG</small>
+    <h1>卵型テーブル</h1>
+    <p id="dimensions">幅 240 × 奥行 130 × 高さ 72.5 cm</p>
+    <div id="choices" role="group" aria-label="天板の仕上げ">
+      <button data-finish="oak" aria-pressed="true"><i></i>ナチュラルオーク</button>
+      <button data-finish="smoke"><i></i>ダークオーク</button>
+      <button data-finish="stone"><i></i>淡いグレーの石目</button>
+    </div>
+    <p id="note" aria-live="polite"></p>
+    <div id="comparison">
+      <label><input type="checkbox" id="compare"> 2つの天板を左右で比較</label>
+      <label hidden id="other">左側<select aria-label="左に表示する天板"></select></label>
+    </div>
+    <p class="fine">既存の蛍光灯・黒い椅子5脚・カーペットを残す案です。家具は製品未選定で、色や光の見え方はイメージです。</p>
+    <p class="fine">360°はナチュラルオークの固定視点です。3Dでは現状と案Eを歩いて確認できます。天板は簡易色表示で、植栽や格子は比較画像と360°のみです。</p>
+  </aside>
+</main>
+<dialog aria-label="360度で見回す"><canvas tabindex="0" aria-label="矢印キーまたはドラッグで見回す"></canvas><button id="close">閉じる　×</button><p id="status">360°画像を読み込んでいます…</p></dialog>
+<script type="module" src="studio.js"></script>
+</body></html>

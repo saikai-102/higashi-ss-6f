@@ -13,7 +13,9 @@ let loaded = 0, total = 0, bytes = 0;
 const prog = () => { lp.style.width = (total ? 100 * loaded / total : 0) + '%'; };
 async function fetchBuf(url) {
   total++; prog();
-  const r = await fetch(url); const rd = r.body.getReader(); const parts = []; let got = 0;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Asset unavailable: ${url}`);
+  const rd = r.body.getReader(); const parts = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; bytes += value.length; lt.textContent = (bytes / 1048576).toFixed(1) + ' MB'; }
   loaded++; prog();
   const b = new Uint8Array(got); let o = 0; for (const p of parts) { b.set(p, o); o += p.length; }
@@ -36,8 +38,8 @@ addEventListener('resize', resize); resize();
 const pmrem = new THREE.PMREMGenerator(renderer);
 const texLoader = new THREE.TextureLoader();
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
-const loadTex = (url) => fetchBuf(url).then((b) => new Promise((res) => {
-  const u = URL.createObjectURL(new Blob([b])); texLoader.load(u, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = maxAniso; URL.revokeObjectURL(u); res(t); });
+const loadTex = (url) => fetchBuf(url).then((b) => new Promise((res, reject) => {
+  const u = URL.createObjectURL(new Blob([b])); texLoader.load(u, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = maxAniso; URL.revokeObjectURL(u); res(t); }, undefined, error => { URL.revokeObjectURL(u); reject(error); });
 }));
 const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/');
 const gltf = new GLTFLoader().setDRACOLoader(draco);
@@ -67,11 +69,7 @@ const loadEnv = (t) => zipEntry(`env_${t}.hdr`).then((b) => {
 // ---- 家具の入れ替え案。A は現状（4つの時間帯）、ほかは昼だけ焼いたもの
 const PATS = {
   A: { dir: '', tods: ['morning', 'noon', 'evening', 'night'], floor: 'carpet' },
-  B: { dir: 'p/B/', tods: ['noon'], floor: 'oak' },
-  C: { dir: 'p/C/', tods: ['noon'], floor: 'mortar' },
-  D: { dir: 'p/D/', tods: ['noon'], floor: 'carpet_grey' },
   E: { dir: 'p/E/', tods: ['noon'], floor: 'carpet' },
-  F: { dir: 'p/F/', tods: ['noon'], floor: 'oak_herringbone' },
 };
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 99);
 const plateTex = await loadTex('plate.jpg');
@@ -113,12 +111,47 @@ void main() {`).replace('#include <opaque_fragment>', `vec3 nn = abs(normalize(c
 }
 const GL = { wired_glass: glass(0.06, 0xeef2f4, 'diag'), wired_glass_sq: glass(0.08, 0xeef2f4, 'sq'), wired_glass_booth: glass(0.16, 0xf2f4f5, null) };
 const PL = {};
+const surface = $('surface');
+const tableFinish = { value: 0 };
+function setFinish() {
+  tableFinish.value = surface.selectedIndex;
+  $('back').href = `./?finish=${surface.value}`;
+}
+surface.onchange = setFinish;
+function prepareTable(root) {
+  root.updateMatrixWorld(true);
+  root.traverse(mesh => {
+    if (mesh.material?.userData.kind !== 'B_gloss') return;
+    const positions = mesh.geometry.attributes.position;
+    const mask = new Float32Array(positions.count);
+    const point = new THREE.Vector3();
+    for (let index = 0; index < positions.count; index++) {
+      point.fromBufferAttribute(positions, index).applyMatrix4(mesh.matrixWorld);
+      if (point.x < 1.219 || point.x > 3.621 || Math.abs(point.z + 2.675) > 0.651) continue;
+      if (point.y < 0.689 || point.y > 0.7252) continue;
+      if (Math.abs(point.x - 2.47) < 0.18 && Math.abs(point.z + 2.675) < 0.08) continue;
+      mask[index] = 1;
+    }
+    mesh.geometry.setAttribute('tableMask', new THREE.BufferAttribute(mask, 1));
+    mesh.material.onBeforeCompile = shader => {
+      shader.uniforms.tableFinish = tableFinish;
+      shader.vertexShader = 'attribute float tableMask; varying float onTable;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nonTable = tableMask;');
+      shader.fragmentShader = 'uniform float tableFinish; varying float onTable;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        if (onTable > 0.5) {
+          if (tableFinish > 1.5) diffuseColor.rgb = vec3(0.65, 0.61, 0.56) + 0.065 * (diffuseColor.rgb - 0.5);
+          else if (tableFinish > 0.5) diffuseColor.rgb *= vec3(0.23, 0.16, 0.125);
+          else diffuseColor.rgb *= vec3(0.8, 0.76, 0.7);
+        }`);
+    };
+  });
+}
 const loadPat = (p) => PL[p] || (PL[p] = (async () => {
   const d = PATS[p].dir;
   const [shellG, furnG, glassG, albS, albF] = await Promise.all([
     loadGLB(d + 'shell.glb'), loadGLB(d + 'furn.glb'), loadGLB(d + 'glass.glb'), loadTex(d + 'alb_shell.jpg'), loadTex(d + 'alb_furn.jpg')]);
   const ms = { shell: [], furn: [] }, g = new THREE.Group();
   bakedMats(shellG.scene, albS, 'shell', ms); bakedMats(furnG.scene, albF, 'furn', ms);
+  if (p === 'E') prepareTable(furnG.scene);
   glassG.scene.traverse((o) => { if (o.isMesh) { const n = (o.material.name || '').replace(/\.\d+$/, ''); o.material = GL[n] || GL.wired_glass; o.renderOrder = 2; } });
   g.add(shellG.scene, furnG.scene, glassG.scene); g.visible = false; scene.add(g);
   return { g, ms, LM: {} };
@@ -127,8 +160,8 @@ const loadPat = (p) => PL[p] || (PL[p] = (async () => {
 // carpet: 写真から作った今のカーペット（1m 角）、ほかは作った素材（2m 角）
 const FLOORS = { carpet: { url: 'carpet.jpg', m: 1, refl: 0 }, carpet_grey: { url: 'floors/carpet_grey.jpg', m: 2, refl: 0 },
   oak: { url: 'floors/oak.jpg', m: 2, refl: 0.07 }, mortar: { url: 'floors/mortar.jpg', m: 2, refl: 0.05 },
-  lino_white: { url: 'floors/lino_white.jpg', m: 2, refl: 0.08 }, lino_green: { url: 'floors/lino_green.jpg', m: 2, refl: 0.05 },
-  lino_terracotta: { url: 'floors/lino_terracotta.jpg', m: 2, refl: 0.05 }, oak_herringbone: { url: 'floors/oak_herringbone.jpg', m: 2, refl: 0.07 } };
+  lino_white: { url: 'floors/lino_white.jpg', m: 2, refl: 0.08 },
+  oak_herringbone: { url: 'floors/oak_herringbone.jpg', m: 2, refl: 0.07 } };
 const floorMat = new THREE.MeshBasicMaterial({ lightMapIntensity: 4 * Math.PI, combine: THREE.AddOperation, reflectivity: 0 });
 {
   const F = cfg.fb, P = cfg.poly, g = new THREE.BufferGeometry(), v = P.map(([x, y]) => B(x, y, 0));
@@ -173,6 +206,8 @@ let pat = 'A', tod = 'noon', floor = 'carpet', cur = null, env = null;
 const busy = (on) => document.body.classList.toggle('busy', on);
 function press(sel, attr, v) { for (const b of document.querySelectorAll(sel)) b.setAttribute('aria-pressed', b.dataset[attr] === v); }
 async function show(p, t) {
+  surface.hidden = p !== 'E';
+  document.querySelector('[data-v="desk"]').textContent = p === 'E' ? '会議席' : 'デスク列へ';
   if (!PATS[p].tods.includes(t)) t = 'noon';
   pat = p; tod = t; press('#pats button', 'p', p); press('#tod button', 't', t);
   for (const b of document.querySelectorAll('#tod button')) b.disabled = !PATS[p].tods.includes(b.dataset.t);
@@ -262,17 +297,17 @@ function step(f, r) {
 // ---- 起動
 let st = {}; try { st = JSON.parse(localStorage.getItem('hss6f') || '{}'); } catch (e) {}
 const qs = new URLSearchParams(location.search);
-const p0 = PATS[qs.get('p')] ? qs.get('p') : (PATS[st.pat] ? st.pat : 'A');
-const f0 = FLOORS[qs.get('f')] ? qs.get('f') : (qs.get('p') ? PATS[p0].floor : (FLOORS[st.floor] ? st.floor : PATS[p0].floor));
-const t0 = cfg.tod[qs.get('t')] ? qs.get('t') : (cfg.tod[st.tod] ? st.tod : 'noon');
+if ([...surface.options].some(option => option.value === qs.get('finish'))) surface.value = qs.get('finish');
+setFinish();
+const p0 = [qs.get('p'), st.pat].find(key => Object.hasOwn(PATS, key)) || 'E';
+const f0 = [qs.get('f'), !qs.has('p') && st.floor].find(key => Object.hasOwn(FLOORS, key)) || PATS[p0].floor;
+const t0 = [qs.get('t'), st.tod].find(key => Object.hasOwn(cfg.tod, key)) || 'noon';
 await Promise.all([setFloor(f0), show(p0, t0)]);
 { const v0 = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'entry'; setView(v0);
   if (walk) { camera.position.copy(walk.p); yaw = walk.yaw; pitch = walk.pitch; walk = null; } else { setMode('orbit'); camera.position.copy(goal.p); controls.target.copy(goal.t); goal = null; } }
 $('load').remove();
 document.body.dataset.ready = '1'; window.__v = { renderer, scene, camera };
 setTimeout(() => { $('hint').style.opacity = 0; }, 6000);
-// 残りの時間帯は後ろで読む
-(async () => { for (const p of Object.keys(PATS)) for (const t of ['noon', 'evening', 'morning', 'night']) if (PATS[p].tods.includes(t)) await loadTod(p, t); })();
 const H = cfg.room[2];
 renderer.setAnimationLoop(() => {
   if (mode === 'orbit') {
