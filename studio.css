@@ -1,4 +1,7 @@
 *{box-sizing:border-box}
+#product a{text-decoration:underline;text-underline-offset:4px;display:inline-block;margin-bottom:8px;font-weight:600}
+[data-finish=kana]{--wood:url('views/swatch-kana.webp')}
+@media(max-width:900px){aside #choices{grid-template-columns:repeat(2,minmax(0,1fr))}aside #choices button{flex-direction:row;padding:6px;min-height:46px}aside #choices i{width:24px;flex-shrink:0}#other select{max-width:82%}}
 [hidden]{display:none!important}
 body{background:#f7f6f1;color:#272a26;margin:0 auto;padding:0 4%;max-width:1760px;font:15px/1.65 system-ui,sans-serif}
 a,button,select{color:inherit;cursor:pointer;font:inherit;background:none;text-decoration:none;border:0}

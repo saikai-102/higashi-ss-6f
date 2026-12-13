@@ -1,14 +1,15 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 
 export async function createTour(canvas) {
-  const texture = await new THREE.TextureLoader().loadAsync('views/pano.webp');
-  texture.colorSpace = THREE.SRGBColorSpace;
+  const textures = new Map();
+  let current;
   const renderer = new THREE.WebGLRenderer({canvas});
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   const room = new THREE.Scene();
   const sphere = new THREE.SphereGeometry(10, 96, 64);
   sphere.scale(-1, 1, 1);
-  room.add(new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({map:texture})));
+  const material = new THREE.MeshBasicMaterial();
+  room.add(new THREE.Mesh(sphere, material));
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 20);
   let yaw = Math.PI, pitch = -0.15;
   function draw() {
@@ -44,5 +45,18 @@ export async function createTour(canvas) {
     if (event.key === 'ArrowDown') pitch -= 0.1;
     draw();
   };
-  return () => { canvas.focus(); resize(); };
+  return async source => {
+    current = source;
+    if (!textures.has(source)) {
+      const texture = await new THREE.TextureLoader().loadAsync(source);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      textures.set(source, texture);
+    }
+    if (current !== source) return;
+    material.map = textures.get(source);
+    material.needsUpdate = true;
+    canvas.style.visibility = 'visible';
+    canvas.focus();
+    resize();
+  };
 }
